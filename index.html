@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Link Saver — Bookmark + Tag + Search</title>
+    <meta
+      name="description"
+      content="Simpan bookmark link penting dengan tag dan pencarian cepat."
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700;800&family=Cascadia+Mono:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      :root {
+        --bg: #f6f8fa;
+        --card: #fff;
+        --ink: #24292f;
+        --dim: #656d76;
+        --line: #d0d7de;
+        --orange: #cf4e10;
+        --orange-light: #fff7ed;
+        --blue: #0969da;
+        --green: #1a7f37;
+        --red: #cf222e;
+        --font: "Rubik", sans-serif;
+        --mono: "Cascadia Mono", "Fira Code", monospace;
+        --space-sm: clamp(8px, 2vw, 16px);
+        --space-md: clamp(16px, 3vw, 24px);
+        --space-lg: clamp(24px, 4vw, 40px);
+        --radius: 8px;
+      }
+      body {
+        font-family: var(--font);
+        background: var(--bg);
+        color: var(--ink);
+        min-height: 100vh;
+        font-size: clamp(13px, 1.5vw, 15px);
+        line-height: 1.6;
+      }
+      .container {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 0 clamp(16px, 5vw, 40px);
+      }
+      header {
+        padding: var(--space-lg) 0 var(--space-md);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: var(--space-sm);
+      }
+      .badge {
+        font-family: var(--mono);
+        font-size: 9px;
+        color: var(--orange);
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        margin-bottom: 4px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      h1 {
+        font-size: clamp(22px, 4vw, 36px);
+        font-weight: 800;
+      }
+      h1 span {
+        color: var(--orange);
+      }
+      .subtitle {
+        color: var(--dim);
+        font-size: 12px;
+      }
+      .btn-add {
+        padding: 10px 18px;
+        background: var(--orange);
+        color: #fff;
+        border: none;
+        border-radius: var(--radius);
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 44px;
+        font-family: var(--font);
+      }
+
+      .toolbar {
+        display: flex;
+        gap: 8px;
+        margin: var(--space-md) 0;
+        flex-wrap: wrap;
+      }
+      .search {
+        flex: 1;
+        min-width: 200px;
+        padding: 10px 14px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        font-size: 13px;
+        outline: none;
+        color: var(--ink);
+        min-height: 40px;
+        font-family: var(--font);
+      }
+      .search:focus {
+        border-color: var(--orange);
+      }
+      .tag-pill {
+        padding: 6px 12px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--card);
+        font-family: var(--mono);
+        font-size: 10px;
+        color: var(--dim);
+        cursor: pointer;
+        transition: all 0.2s;
+        min-height: 32px;
+        display: inline-flex;
+        align-items: center;
+      }
+      .tag-pill:hover,
+      .tag-pill.active {
+        background: var(--orange);
+        color: #fff;
+        border-color: var(--orange);
+      }
+
+      .links {
+        margin-bottom: clamp(40px, 6vw, 80px);
+      }
+      .link-card {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: var(--space-md);
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        margin-bottom: 8px;
+        transition: border-color 0.2s;
+      }
+      .link-card:hover {
+        border-color: var(--orange);
+      }
+      .lc-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        background: var(--orange-light);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--orange);
+        flex-shrink: 0;
+      }
+      .lc-content {
+        flex: 1;
+        min-width: 0;
+      }
+      .lc-title {
+        font-weight: 700;
+        font-size: clamp(13px, 1.5vw, 15px);
+        word-break: break-word;
+      }
+      .lc-title a {
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .lc-title a:hover {
+        color: var(--orange);
+      }
+      .lc-url {
+        font-family: var(--mono);
+        font-size: 10px;
+        color: var(--dim);
+        margin-top: 2px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .lc-desc {
+        font-size: 12px;
+        color: var(--dim);
+        margin-top: 4px;
+        line-height: 1.4;
+      }
+      .lc-tags {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+        margin-top: 6px;
+      }
+      .lc-tag {
+        font-family: var(--mono);
+        font-size: 9px;
+        padding: 2px 8px;
+        border-radius: 8px;
+        background: var(--orange-light);
+        color: var(--orange);
+      }
+      .lc-actions {
+        display: flex;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+      .l-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        background: transparent;
+        border: none;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--dim);
+        transition: color 0.2s;
+      }
+      .l-btn:hover {
+        color: var(--orange);
+      }
+      .l-btn.danger:hover {
+        color: var(--red);
+      }
+
+      .empty {
+        text-align: center;
+        padding: clamp(40px, 6vw, 80px) 0;
+        color: var(--dim);
+      }
+
+      .modal-bg {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.3);
+        z-index: 1000;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: var(--space-md);
+      }
+      .modal-bg.active {
+        display: flex;
+      }
+      .modal {
+        background: var(--card);
+        border-radius: 12px;
+        padding: var(--space-md);
+        width: 100%;
+        max-width: 440px;
+        position: relative;
+      }
+      .modal-close {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        background: none;
+        border: none;
+        color: var(--dim);
+        cursor: pointer;
+        width: 40px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .modal h3 {
+        font-size: 18px;
+        margin-bottom: var(--space-md);
+      }
+      .field {
+        margin-bottom: var(--space-sm);
+      }
+      .field label {
+        display: block;
+        font-family: var(--mono);
+        font-size: 9px;
+        color: var(--dim);
+        margin-bottom: 4px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+      .field input,
+      .field textarea {
+        width: 100%;
+        padding: 10px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        font-family: var(--font);
+        font-size: 13px;
+        color: var(--ink);
+        outline: none;
+        min-height: 40px;
+      }
+      .field textarea {
+        min-height: 60px;
+        resize: vertical;
+      }
+      .field input:focus,
+      .field textarea:focus {
+        border-color: var(--orange);
+      }
+      .btn-save {
+        width: 100%;
+        padding: 12px;
+        background: var(--orange);
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        min-height: 44px;
+        margin-top: var(--space-sm);
+      }
+
+      footer {
+        padding: var(--space-lg) 0;
+        border-top: 1px solid var(--line);
+        text-align: center;
+        font-size: 11px;
+        color: var(--dim);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div>
+          <div class="badge">
+            <i data-lucide="bookmark" style="width: 10px; height: 10px"></i>
+            PROJECT #49 — PRODUKTIVITAS [SQLite]
+          </div>
+          <h1>Link <span>Saver</span></h1>
+          <p class="subtitle">Bookmark + tag + pencarian cepat</p>
+        </div>
+        <button class="btn-add" onclick="openModal()">
+          <i data-lucide="plus" style="width: 14px; height: 14px"></i> Simpan
+          Link
+        </button>
+      </header>
+      <div class="toolbar">
+        <input
+          type="text"
+          class="search"
+          id="searchBox"
+          placeholder="Cari link atau tag..."
+          oninput="render()"
+        />
+        <div id="tagBar"></div>
+      </div>
+      <div class="links" id="linkList"></div>
+      <footer>&copy; 2026 Link Saver</footer>
+    </div>
+
+    <div class="modal-bg" id="modal">
+      <div class="modal">
+        <button class="modal-close" onclick="closeModal()">
+          <i data-lucide="x" style="width: 18px; height: 18px"></i>
+        </button>
+        <h3 id="modalTitle">Simpan Link</h3>
+        <div class="field">
+          <label>Judul</label
+          ><input type="text" id="lTitle" placeholder="Judul link" />
+        </div>
+        <div class="field">
+          <label>URL</label
+          ><input type="url" id="lUrl" placeholder="https://..." />
+        </div>
+        <div class="field">
+          <label>Deskripsi</label
+          ><textarea id="lDesc" placeholder="Deskripsi singkat..."></textarea>
+        </div>
+        <div class="field">
+          <label>Tag (pisah koma)</label
+          ><input type="text" id="lTags" placeholder="design, referensi" />
+        </div>
+        <button class="btn-save" onclick="saveLink()">Simpan</button>
+      </div>
+    </div>
+
+    <script>
+      lucide.createIcons();
+      let db;
+      let editId = null;
+      let activeTag = null;
+      async function initDB() {
+        const SQL = await initSqlJs({
+          locateFile: (f) =>
+            `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/${f}`,
+        });
+        const saved = localStorage.getItem("link_saver_db");
+        if (saved) db = new SQL.Database(new Uint8Array(JSON.parse(saved)));
+        else db = new SQL.Database();
+        db.run(
+          `CREATE TABLE IF NOT EXISTS links(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT,url TEXT,description TEXT,tags TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP)`,
+        );
+        saveDB();
+        render();
+      }
+      function saveDB() {
+        localStorage.setItem(
+          "link_saver_db",
+          JSON.stringify(Array.from(db.export())),
+        );
+      }
+      function getAll() {
+        const r = db.exec("SELECT * FROM links ORDER BY id DESC");
+        if (!r.length) return [];
+        return r[0].values.map((r) => ({
+          id: r[0],
+          title: r[1],
+          url: r[2],
+          description: r[3],
+          tags: r[4],
+          created_at: r[5],
+        }));
+      }
+
+      function openModal(id) {
+        editId = id || null;
+        if (id) {
+          const l = getAll().find((l) => l.id === id);
+          if (!l) return;
+          document.getElementById("lTitle").value = l.title;
+          document.getElementById("lUrl").value = l.url;
+          document.getElementById("lDesc").value = l.description || "";
+          document.getElementById("lTags").value = l.tags || "";
+          document.getElementById("modalTitle").textContent = "Edit Link";
+        } else {
+          ["lTitle", "lUrl", "lDesc", "lTags"].forEach(
+            (id) => (document.getElementById(id).value = ""),
+          );
+          document.getElementById("modalTitle").textContent = "Simpan Link";
+        }
+        document.getElementById("modal").classList.add("active");
+      }
+      function closeModal() {
+        document.getElementById("modal").classList.remove("active");
+      }
+
+      function saveLink() {
+        const title = document.getElementById("lTitle").value.trim();
+        const url = document.getElementById("lUrl").value.trim();
+        if (!title || !url) return;
+        const desc = document.getElementById("lDesc").value;
+        const tags = document.getElementById("lTags").value;
+        if (editId)
+          db.run(
+            "UPDATE links SET title=?,url=?,description=?,tags=? WHERE id=?",
+            [title, url, desc, tags, editId],
+          );
+        else
+          db.run(
+            "INSERT INTO links(title,url,description,tags) VALUES(?,?,?,?)",
+            [title, url, desc, tags],
+          );
+        saveDB();
+        render();
+        closeModal();
+      }
+      function delLink(id) {
+        if (!confirm("Hapus link?")) return;
+        db.run("DELETE FROM links WHERE id=?", [id]);
+        saveDB();
+        render();
+      }
+      function setTag(tag) {
+        activeTag = activeTag === tag ? null : tag;
+        render();
+      }
+
+      function render() {
+        const q = document.getElementById("searchBox").value.toLowerCase();
+        let links = getAll();
+        const allTags = new Set();
+        links.forEach((l) => {
+          if (l.tags)
+            l.tags.split(",").forEach((t) => {
+              const tt = t.trim();
+              if (tt) allTags.add(tt);
+            });
+        });
+        document.getElementById("tagBar").innerHTML = [...allTags]
+          .map(
+            (t) =>
+              `<span class="tag-pill ${activeTag === t ? "active" : ""}" onclick="setTag('${t}')">#${t}</span>`,
+          )
+          .join(" ");
+
+        if (activeTag)
+          links = links.filter(
+            (l) =>
+              l.tags &&
+              l.tags
+                .split(",")
+                .map((t) => t.trim())
+                .includes(activeTag),
+          );
+        if (q)
+          links = links.filter((l) =>
+            (l.title + " " + l.url + " " + l.tags + " " + l.description)
+              .toLowerCase()
+              .includes(q),
+          );
+
+        const el = document.getElementById("linkList");
+        if (!links.length) {
+          el.innerHTML =
+            '<div class="empty"><p style="font-size:16px">Belum ada link tersimpan</p></div>';
+          return;
+        }
+        el.innerHTML = links
+          .map((l) => {
+            const tags = (l.tags || "")
+              .split(",")
+              .filter((t) => t.trim())
+              .map((t) => `<span class="lc-tag">#${t.trim()}</span>`)
+              .join("");
+            const domain = l.url
+              ? new URL(l.url.startsWith("http") ? l.url : "https://" + l.url)
+                  .hostname
+              : "";
+            return `<div class="link-card">
+      <div class="lc-icon"><i data-lucide="link" style="width:16px;height:16px"></i></div>
+      <div class="lc-content"><div class="lc-title"><a href="${l.url}" target="_blank" rel="noopener">${l.title}</a></div><div class="lc-url">${domain}</div>
+      ${l.description ? `<div class="lc-desc">${l.description.replace(/</g, "&lt;")}</div>` : ""}
+      ${tags ? `<div class="lc-tags">${tags}</div>` : ""}</div>
+      <div class="lc-actions"><button class="l-btn" onclick="openModal(${l.id})"><i data-lucide="pencil" style="width:12px;height:12px"></i></button><button class="l-btn danger" onclick="delLink(${l.id})"><i data-lucide="trash-2" style="width:12px;height:12px"></i></button></div>
+    </div>`;
+          })
+          .join("");
+        lucide.createIcons();
+      }
+      document.getElementById("modal").addEventListener("click", (e) => {
+        if (e.target === e.currentTarget) closeModal();
+      });
+      initDB();
+    </script>
+  </body>
+</html>
